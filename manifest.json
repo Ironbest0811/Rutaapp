@@ -1,0 +1,16 @@
+{
+  "name": "RutaPP · Rutas Punto Pago",
+  "short_name": "RutaPP",
+  "description": "Optimiza tu ruta diaria de mantenimiento de terminales Punto Pago en Ciudad de Panamá.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "lang": "es",
+  "background_color": "#0f3d5e",
+  "theme_color": "#0f3d5e",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}

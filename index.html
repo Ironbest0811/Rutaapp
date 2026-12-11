@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f3d5e">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="RutaPP">
+<title>RutaPP · Rutas Punto Pago</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{--bg:#edf0f3;--card:#fff;--tx:#14202b;--mut:#5d6b78;--line:#d5dce2;--pri:#0f3d5e;--acc:#f2a900;--ok:#1d8a4e;--bad:#c93a2f;--r:12px}
+@media(prefers-color-scheme:dark){:root{--bg:#10171d;--card:#18222b;--tx:#e8eef3;--mut:#93a3b1;--line:#2a3743;--pri:#5fb0e8}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+header{background:#0f3d5e;color:#fff;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+header h1{font-size:18px;margin:0}header small{opacity:.8;display:block;font-size:12px}
+main{max-width:900px;margin:auto;padding:12px;display:grid;gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center}
+.grid b{display:block;font-size:22px}.grid span{font-size:12px;color:var(--mut)}
+.bar{height:8px;background:var(--line);border-radius:9px;overflow:hidden;margin-top:10px}.bar i{display:block;height:100%;background:var(--ok);width:0}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+button,.btn{font:inherit;min-height:44px;border:1px solid var(--line);background:var(--card);color:var(--tx);padding:9px 12px;border-radius:9px;cursor:pointer;text-decoration:none;display:inline-block}
+button.p,.btn.p{background:var(--pri);color:#fff;border-color:var(--pri)}
+@media(prefers-color-scheme:dark){button.p,.btn.p{color:#0b1218}}
+button.w{background:#06a2e0;border-color:#06a2e0;color:#fff;font-weight:600}
+button:disabled{opacity:.5}
+#map{height:46vh;min-height:280px;border-radius:var(--r);border:1px solid var(--line)}
+.next{border:2px solid var(--pri)}.stop.Completada{opacity:.65}
+.stale{border-color:var(--acc);background:#fff6dc;color:#3a2a00}.leaflet-popup-content button{padding:6px 9px;font-size:13px;min-height:36px}
+.pin{width:30px;height:30px;border-radius:50%;background:var(--pri);color:#fff;font-weight:700;display:grid;place-items:center;border:2px solid #fff;box-shadow:0 1px 4px #0006}
+.pin.o{background:#222;width:34px;height:34px}.pin.u{background:var(--acc);color:#222}.pin.Completada{background:var(--ok)}.pin.Incidencia{background:var(--bad)}
+.stop{display:grid;gap:6px}.stop.Completada{border-left:5px solid var(--ok)}.stop.Incidencia{border-left:5px solid var(--bad)}.stop.urgent{border-left:5px solid var(--acc)}
+.top{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.n{font-weight:700;font-size:17px}.badge{font-size:12px;padding:2px 8px;border-radius:20px;background:var(--line)}.badge.Alta{background:#fbe3e0;color:#8a1f16}
+.mut{color:var(--mut);font-size:13px}
+select,input,textarea{font:inherit;width:100%;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--tx)}
+.cmp{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;text-align:center}.cmp b{font-size:18px}
+dialog{border:0;border-radius:var(--r);padding:16px;width:min(420px,92vw);background:var(--card);color:var(--tx)}
+dialog{max-height:90vh;overflow:auto}
+input[type=checkbox]{width:auto}.irow{border:1px solid var(--line);border-radius:10px;padding:8px;margin:8px 0;display:grid;gap:6px}
+dialog label{display:block;margin:8px 0 3px;font-size:13px;color:var(--mut)}
+#toast{position:fixed;bottom:calc(14px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:#14202b;color:#fff;padding:10px 14px;border-radius:10px;z-index:9999;max-width:90vw}
+h2{font-size:15px;margin:0 0 8px}
+</style>
+</head>
+<body>
+<header><div><h1>RutaPP · Punto Pago</h1><small>Salida: Sortis Business Tower, Obarrio</small></div><div id="date" class="mut" style="color:#fff"></div></header>
+<main>
+ <section class="card">
+  <div class="grid"><div><b id="kT">0</b><span>Total</span></div><div><b id="kP">0</b><span>Pendientes</span></div><div><b id="kC">0</b><span>Completadas</span></div><div><b id="kI">0</b><span>Incidencias</span></div></div>
+  <div class="bar"><i id="prog"></i></div>
+ </section>
+
+ <section class="card">
+  <h2>Jornada</h2>
+  <div class="row">
+   <button class="p" id="bOpt">Optimizar ruta</button>
+   <button id="bAdd">+ Máquina</button>
+   <button id="bImp">Importar Excel/CSV</button>
+   <button id="bImg">Importar desde foto</button>
+   <button id="bSample">Cargar ruta de ejemplo (Panamá)</button>
+   <button id="bTpl">Descargar plantilla Excel</button>
+  </div>
+  <input type="file" id="file" accept=".xlsx,.xls,.csv" hidden>
+  <input type="file" id="img" accept="image/*" hidden>
+  <p class="mut" id="busy" style="margin:8px 0 0"></p>
+  <p class="mut" style="margin:6px 0 0">Excel con columnas: Número de Máquina, Dirección, Causa, Prioridad (Alta / Normal). También puedes subir una foto o captura de tu lista: la app la lee y tú revisas antes de agregarla.</p>
+ </section>
+
+ <section class="card" id="metCard" hidden>
+  <h2>Orden del Excel vs. ruta optimizada</h2>
+  <div class="cmp"><div><span class="mut">Original</span><br><b id="mO"></b></div><div><span class="mut">Optimizada</span><br><b id="mP"></b></div><div><span class="mut">Ahorro</span><br><b id="mS" style="color:var(--ok)"></b></div></div>
+  <p class="mut" id="mSrc" style="margin:8px 0 0"></p>
+ </section>
+
+ <section class="card next" id="next" hidden></section>
+ <div id="stale" class="card stale" hidden><div class="top"><span>La ruta cambió. El orden y los km ya no son los de la última optimización.</span><button class="p" id="bRe">Recalcular</button></div></div>
+ <div class="row"><button id="bFit">Ver toda la ruta</button><button id="bMe">Mi ubicación</button></div>
+ <div id="map"></div>
+
+ <section id="list" style="display:grid;gap:10px"></section>
+
+ <section class="card">
+  <h2>Cierre del día</h2>
+  <div class="row"><button class="p" id="bClose">Cerrar jornada y exportar Excel</button><button id="bNew">Nueva jornada</button></div>
+  <div id="hist" class="mut" style="margin-top:10px"></div>
+ </section>
+</main>
+
+<dialog id="dlg">
+ <h2 id="dT">Máquina</h2>
+ <label>Número de máquina</label><input id="fNum">
+ <label>Dirección</label><input id="fAddr" placeholder="Ej: Albrook Mall, Ciudad de Panamá">
+ <label>Causa</label><input id="fCause">
+ <label>Prioridad</label><select id="fPrio"><option>Normal</option><option>Alta</option></select>
+ <div class="row" style="margin-top:14px"><button class="p" id="fOk">Guardar</button><button id="fNo">Cancelar</button></div>
+</dialog>
+<dialog id="dlgImg">
+ <h2>Revisa la lista leída</h2>
+ <p class="mut" id="imgInfo"></p>
+ <div id="imgRows"></div>
+ <details><summary class="mut">Ver texto leído de la imagen</summary><pre id="imgRaw" style="white-space:pre-wrap;font-size:12px"></pre></details>
+ <div class="row" style="margin-top:12px"><button class="p" id="imgOk">Agregar a la jornada</button><button id="imgNo">Cancelar</button></div>
+</dialog>
+<div id="toast" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+const ORIGIN={lat:8.9859,lng:-79.5186},KEY='rutapp_v1';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const uid=()=>Math.random().toString(36).slice(2,9);
+const today=()=>new Date().toLocaleDateString('sv');
+function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,3500)}
+const setBusy=t=>$('#busy').textContent=t||'';
+
+const readFile=(f,text,enc)=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(text?r.result:new Uint8Array(r.result));r.onerror=()=>no(r.error);text?r.readAsText(f,enc||'utf-8'):r.readAsArrayBuffer(f)});
+/* ---------- Estado + persistencia (localStorage) ---------- */
+const fresh=()=>({date:today(),machines:[],route:[],legs:{},metrics:null,geo:null,history:[]});
+let S;try{S=Object.assign(fresh(),JSON.parse(localStorage.getItem(KEY))||{})}catch(e){S=fresh()}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+
+/* ---------- Mapa ---------- */
+const map=L.map('map').setView([ORIGIN.lat,ORIGIN.lng],12);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+const icon=(h,s)=>L.divIcon({className:'',html:h,iconSize:[s,s],iconAnchor:[s/2,s/2]});
+L.marker([ORIGIN.lat,ORIGIN.lng],{icon:icon('<div class="pin o">S</div>',34)}).addTo(map).bindTooltip('Sortis Business Tower');
+const layer=L.layerGroup().addTo(map);let line=null;
+
+function drawMap(fit){
+ layer.clearLayers();if(line){map.removeLayer(line);line=null}
+ const pts=[[ORIGIN.lat,ORIGIN.lng]];
+ S.machines.forEach(m=>{
+  if(m.lat==null)return;
+  const n=S.route.indexOf(m.id)+1;
+  const mk=L.marker([m.lat,m.lng],{draggable:true,icon:icon(`<div class="pin ${m.urgent?'u':''} ${m.status!=='Pendiente'?m.status:''}">${n||'•'}</div>`,30)}).addTo(layer);
+  const box=document.createElement('div');
+  box.innerHTML=`<b>${n?'#'+n+' · ':''}${esc(m.num)}</b><br>${esc(m.addr)}<br><small>${esc(m.cause)}</small><div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><button data-a="w">Waze</button><button data-a="u">${m.urgent?'Quitar urgente':'Primera parada urgente'}</button><button data-a="c">Ver tarjeta</button></div>`;
+  box.onclick=ev=>{const a=ev.target.dataset.a;if(a==='w')openWaze(m);if(a==='u'){map.closePopup();toggleUrgent(m)}if(a==='c')document.querySelector(`[data-id="${m.id}"]`)?.scrollIntoView({behavior:'smooth',block:'center'})};
+  mk.bindPopup(box);
+  mk.on('dragend',e=>{const p=e.target.getLatLng();m.lat=p.lat;m.lng=p.lng;m.approx=false;if(S.route.length)S.stale=true;save();render();toast('Pin movido. Recalcula la ruta para actualizar el orden.')});
+  pts.push([m.lat,m.lng]);
+ });
+ const path=S.geo||(S.route.length?[[ORIGIN.lat,ORIGIN.lng],...S.route.map(id=>S.machines.find(m=>m.id===id)).filter(m=>m&&m.lat!=null).map(m=>[m.lat,m.lng])]:null);
+ if(path)line=L.polyline(path,{color:'#0f3d5e',weight:4,opacity:.7,dashArray:S.stale?'6 8':null}).addTo(map);
+ if(fit&&pts.length>1)map.fitBounds(pts,{padding:[30,30]});
+}
+
+/* ---------- Geocodificación (Nominatim, solo Panamá) ---------- */
+async function nominatim(q){
+ try{
+  const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=pa&viewbox=-79.75,9.20,-79.30,8.85&q='+encodeURIComponent(q));
+  const j=await r.json();if(j[0])return{lat:+j[0].lat,lng:+j[0].lon};
+ }catch(e){}
+ return null;
+}
+async function geocode(q){
+ let g=await nominatim(q);
+ if(!g&&!/panam/i.test(q)){await sleep(1100);g=await nominatim(q+', Ciudad de Panamá')} // 2.º intento con el contexto de la ciudad
+ return g;
+}
+async function geoFill(){
+ const todo=S.machines.filter(m=>m.lat==null);
+ for(let i=0;i<todo.length;i++){
+  const m=todo[i];setBusy(`Ubicando direcciones ${i+1}/${todo.length}…`);
+  const g=await geocode(m.addr);
+  if(g){m.lat=g.lat;m.lng=g.lng;m.approx=false}
+  else{m.lat=ORIGIN.lat+(Math.random()-.5)*.004;m.lng=ORIGIN.lng+(Math.random()-.5)*.004;m.approx=true}
+  save();render();await sleep(1100); // política Nominatim: 1 petición/seg
+ }
+ setBusy('');if(todo.some(m=>m.approx))toast('Hay direcciones sin ubicar: arrastra su pin al lugar correcto.');drawMap(true);
+}
+
+/* ---------- Optimización (OSRM table + vecino más cercano + 2-opt) ---------- */
+const hav=(a,b)=>{const R=6371e3,t=x=>x*Math.PI/180,dl=t(b.lat-a.lat),dg=t(b.lng-a.lng),h=Math.sin(dl/2)**2+Math.cos(t(a.lat))*Math.cos(t(b.lat))*Math.sin(dg/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
+async function matrix(pts){
+ try{
+  const r=await fetch(`https://router.project-osrm.org/table/v1/driving/${pts.map(p=>p.lng+','+p.lat).join(';')}?annotations=duration,distance`);
+  const j=await r.json();
+  if(j.code==='Ok'){
+   const fb=(i,k)=>hav(pts[i],pts[k])*1.35;
+   const d=j.distances.map((row,i)=>row.map((v,k)=>v??fb(i,k)));
+   const t=j.durations.map((row,i)=>row.map((v,k)=>v??fb(i,k)/6.9));
+   return{d,t,src:'tiempos y distancias reales por carretera (OSRM)'};
+  }
+ }catch(e){}
+ const d=pts.map(a=>pts.map(b=>hav(a,b)*1.35)),t=d.map(r=>r.map(v=>v/6.9));
+ return{d,t,src:'estimación en línea recta ×1.35 (OSRM no disponible o lista muy grande)'};
+}
+const cost=(o,M,k)=>{let c=0,p=0;for(const i of o){c+=M[k][p][i];p=i}return c};
+function solve(M,n,first){
+ const rest=new Set([...Array(n).keys()].slice(1));let o=[],cur=0;
+ if(first){o.push(first);rest.delete(first);cur=first}
+ while(rest.size){let b=null;for(const i of rest)if(b===null||M.t[cur][i]<M.t[cur][b])b=i;o.push(b);rest.delete(b);cur=b}
+ const lo=first?1:0;let imp=true;
+ while(imp){imp=false;
+  for(let i=lo;i<o.length-1;i++)for(let j=i+1;j<o.length;j++){
+   const c=o.slice(0,i).concat(o.slice(i,j+1).reverse(),o.slice(j+1));
+   if(cost(c,M,'t')<cost(o,M,'t')-1e-6){o=c;imp=true}
+  }}
+ return o;
+}
+async function optimize(){
+ try{await optimizeCore()}catch(e){console.error(e);toast('No pude calcular la ruta. Intenta de nuevo.')}
+ finally{setBusy('');$('#bOpt').disabled=false}
+}
+async function optimizeCore(){
+ const ms=S.machines.filter(m=>m.lat!=null);
+ if(!ms.length)return toast('Agrega máquinas primero.');
+ setBusy('Calculando ruta óptima…');$('#bOpt').disabled=true;
+ const pts=[ORIGIN,...ms],M=await matrix(pts);
+ const first=ms.findIndex(m=>m.urgent)+1;
+ const o=solve(M,pts.length,first),orig=ms.map((_,i)=>i+1);
+ S.route=o.map(i=>ms[i-1].id);S.legs={};let p=0;
+ o.forEach(i=>{S.legs[ms[i-1].id]={km:M.d[p][i]/1000,min:M.t[p][i]/60};p=i});
+ const oK=cost(orig,M,'d')/1000,oM=cost(orig,M,'t')/60,pK=cost(o,M,'d')/1000,pM=cost(o,M,'t')/60;
+ S.metrics={oK,oM,pK,pM,src:M.src,urgent:!!first};
+ S.geo=null;
+ try{ // trazado real de la ruta
+  const c=[ORIGIN,...o.map(i=>pts[i])].map(q=>q.lng+','+q.lat).join(';');
+  const j=await (await fetch(`https://router.project-osrm.org/route/v1/driving/${c}?overview=full&geometries=geojson`)).json();
+  if(j.code==='Ok')S.geo=j.routes[0].geometry.coordinates.map(([x,y])=>[y,x]);
+ }catch(e){}
+ S.stale=false;save();setBusy('');$('#bOpt').disabled=false;render(true);
+}
+
+/* ---------- Render ---------- */
+const fmt=(m)=>m>=60?`${Math.floor(m/60)} h ${Math.round(m%60)} min`:`${Math.round(m)} min`;
+function render(fit){
+ $('#date').textContent=S.date;
+ renderNext();
+ const orphan=S.route.length&&S.machines.some(m=>m.lat!=null&&!S.route.includes(m.id));
+ if(orphan)S.stale=true;if(!S.route.length)S.stale=false;
+ $('#stale').hidden=!S.stale;
+ const c=k=>S.machines.filter(m=>m.status===k).length,T=S.machines.length;
+ $('#kT').textContent=T;$('#kP').textContent=c('Pendiente');$('#kC').textContent=c('Completada');$('#kI').textContent=c('Incidencia');
+ $('#prog').style.width=T?Math.round((T-c('Pendiente'))/T*100)+'%':'0';
+ const M=S.metrics;$('#metCard').hidden=!M;
+ if(M){
+  const sk=M.oK-M.pK,sm=M.oM-M.pM,pc=M.oM>0?sm/M.oM*100:0;
+  $('#mO').innerHTML=`${M.oK.toFixed(1)} km<br><small>${fmt(M.oM)}</small>`;
+  $('#mP').innerHTML=`${M.pK.toFixed(1)} km<br><small>${fmt(M.pM)}</small>`;
+  const neg=sk<=0&&sm<=0;
+  $('#mS').innerHTML=neg?`Sin ahorro<br><small>${Math.abs(sk).toFixed(1)} km de más</small>`:`${Math.max(sk,0).toFixed(1)} km<br><small>${fmt(Math.max(sm,0))} · ${Math.max(pc,0).toFixed(0)}%</small>`;
+  $('#mS').style.color=neg?'var(--bad)':'var(--ok)';
+  $('#mSrc').textContent='Base de cálculo: '+M.src+'. El Excel se compara en su orden original, desde Sortis.'+(neg&&M.urgent?' La primera parada urgente fija puede restar ahorro.':'')+(S.stale?' La ruta cambió: recalcula para actualizar estas cifras.':'');
+ }
+ const ordered=S.route.map(id=>S.machines.find(m=>m.id===id)).filter(Boolean);
+ const rest=S.machines.filter(m=>!S.route.includes(m.id));
+ $('#list').innerHTML=!T?'<div class="card mut">Sin máquinas. Importa tu Excel, agrega una a mano o carga la ruta de ejemplo.</div>':
+  [...ordered,...rest].map(m=>{
+   const i=S.route.indexOf(m.id),lg=S.legs[m.id];
+   return `<article class="card stop ${m.status} ${m.urgent&&m.status==='Pendiente'?'urgent':''}" data-id="${m.id}">
+   <div class="top"><span class="n">${i>=0?'#'+(i+1)+' · ':''}${esc(m.num)}</span><span><span class="badge ${m.prio}">${m.prio}</span>${m.urgent?' <span class="badge" style="background:var(--acc);color:#222">Primera parada</span>':''}</span></div>
+   <div>${esc(m.addr)}${m.approx?' <span class="badge" style="background:#fff0c2;color:#6b4a00">pin aproximado: arrástralo</span>':''}</div>
+   <div class="mut">Causa: ${esc(m.cause)||'—'}</div>
+   ${lg?`<div class="mut">${lg.km.toFixed(1)} km · ${fmt(lg.min)} desde ${i===0?'Sortis':'la parada anterior'}</div>`:''}
+   <select data-act="st">${['Pendiente','Completada','Incidencia'].map(s=>`<option ${m.status===s?'selected':''}>${s}</option>`).join('')}</select>
+   <textarea rows="2" data-act="obs" placeholder="Observaciones técnicas">${esc(m.obs)}</textarea>
+   <div class="row"><button class="w" data-act="waze">Ir con Waze</button><button data-act="urg">${m.urgent?'Quitar urgente':'Primera parada urgente'}</button><button data-act="loc">Ver en mapa</button><button data-act="edit">Editar</button><button data-act="del">Eliminar</button></div>
+  </article>`}).join('');
+ $('#hist').innerHTML=S.history.length?'<b>Historial</b>'+S.history.slice().reverse().map(x=>{const ms=x.machines||[],c=k=>ms.filter(m=>m.status===k).length;
+  const t=ms.length?`${c('Completada')}/${ms.length} completadas, ${c('Incidencia')} incidencias`:`${x.done}/${x.total} completadas, ${x.inc} incidencias`;
+  return `<div class="top" style="margin-top:6px"><span>${x.date}: ${t}</span>${ms.length?`<button data-h="${x.date}">Descargar</button>`:''}</div>`}).join(''):'';
+ drawMap(fit);
+}
+
+/* ---------- Acciones ---------- */
+$('#list').addEventListener('click',e=>{
+ const b=e.target.closest('[data-act]');if(!b||b.tagName==='SELECT'||b.tagName==='TEXTAREA')return;
+ const m=S.machines.find(x=>x.id===b.closest('.stop').dataset.id);if(!m)return;
+ const a=b.dataset.act;
+ if(a==='waze')openWaze(m);
+ if(a==='urg')toggleUrgent(m);
+ if(a==='loc'){map.flyTo([m.lat,m.lng],16);$('#map').scrollIntoView({behavior:'smooth'})}
+ if(a==='edit')openDlg(m);
+ if(a==='del'&&confirm('¿Eliminar la máquina '+m.num+'?')){S.machines=S.machines.filter(x=>x!==m);S.route=S.route.filter(id=>id!==m.id);if(S.route.length)S.stale=true;save();render()}
+});
+$('#list').addEventListener('change',e=>{
+ const m=S.machines.find(x=>x.id===e.target.closest('.stop')?.dataset.id);if(!m)return;
+ if(e.target.dataset.act==='st'){setStatus(m,e.target.value);save();render()}
+ if(e.target.dataset.act==='obs'){m.obs=e.target.value;save()}
+});
+let editing=null;
+function openDlg(m){editing=m||null;$('#dT').textContent=m?'Editar máquina':'Agregar máquina';$('#fNum').value=m?.num||'';$('#fAddr').value=m?.addr||'';$('#fCause').value=m?.cause||'';$('#fPrio').value=m?.prio||'Normal';$('#dlg').showModal()}
+$('#bAdd').onclick=()=>openDlg();$('#fNo').onclick=()=>$('#dlg').close();
+$('#fOk').onclick=async()=>{
+ const num=$('#fNum').value.trim(),addr=$('#fAddr').value.trim();if(!num||!addr)return toast('Número y dirección son obligatorios.');
+ if(editing){const ch=editing.addr!==addr;Object.assign(editing,{num,addr,cause:$('#fCause').value,prio:$('#fPrio').value});if(ch){editing.lat=null;editing.lng=null}}
+ else S.machines.push({id:uid(),num,addr,cause:$('#fCause').value,prio:$('#fPrio').value,lat:null,lng:null,status:'Pendiente',obs:'',urgent:false});
+ $('#dlg').close();if(S.route.length)S.stale=true;save();render();await geoFill();
+};
+function setStatus(m,s){m.status=s;m.at=s==='Pendiente'?'':new Date().toLocaleTimeString('es-PA',{hour:'2-digit',minute:'2-digit'})}
+function openWaze(m){
+ if(m.lat==null)return toast('Esta máquina aún no tiene ubicación. Espera a que termine de ubicarse.');
+ if(m.approx&&!confirm('El pin de esta máquina es aproximado. ¿Abrir Waze de todos modos?'))return;
+ window.open(`https://waze.com/ul?ll=${m.lat},${m.lng}&navigate=yes`,'_blank');
+}
+function renderNext(){
+ const el=$('#next');if(!S.machines.length){el.hidden=true;return}
+ const ord=S.route.length?S.route.map(id=>S.machines.find(m=>m.id===id)).filter(Boolean):S.machines;
+ const pend=ord.filter(x=>x.status==='Pendiente'),m=pend[0];el.hidden=false;
+ if(!m){el.removeAttribute('data-id');el.innerHTML='<b>Ruta terminada.</b> <span class="mut">Cierra la jornada para exportar el reporte.</span>';return}
+ const i=S.route.indexOf(m.id),lg=S.legs[m.id];
+ el.dataset.id=m.id;
+ el.innerHTML=`<div class="mut">${S.route.length?'Próxima parada · quedan '+pend.length:'Sin optimizar · toca "Optimizar ruta"'}</div>
+ <div class="n">${i>=0?'#'+(i+1)+' · ':''}${esc(m.num)}</div><div>${esc(m.addr)}</div>
+ <div class="mut">${esc(m.cause)||'—'}${lg?' · '+lg.km.toFixed(1)+' km desde '+(i===0?'Sortis':'la anterior'):''}</div>
+ <div class="row" style="margin-top:8px"><button class="w" data-n="w">Ir con Waze</button><button data-n="ok">Completada</button><button data-n="inc">Incidencia</button></div>`;
+}
+$('#next').onclick=e=>{
+ const b=e.target.closest('[data-n]'),m=S.machines.find(x=>x.id===$('#next').dataset.id);if(!b||!m)return;
+ if(b.dataset.n==='w')return openWaze(m);
+ if(b.dataset.n==='inc'){const o=prompt('¿Qué pasó? (observación opcional)');if(o===null)return;if(o)m.obs=(m.obs?m.obs+' | ':'')+o}
+ setStatus(m,b.dataset.n==='ok'?'Completada':'Incidencia');save();render();
+};
+async function toggleUrgent(m){
+ const v=!m.urgent;S.machines.forEach(x=>x.urgent=false);m.urgent=v;save();
+ if(S.route.length){await optimize();toast(v?m.num+' queda como primera parada.':'Primera parada urgente quitada.')}
+ else{render();toast(v?'Se aplicará al optimizar.':'Primera parada urgente quitada.')}
+}
+$('#bOpt').onclick=optimize;$('#bRe').onclick=optimize;
+$('#bFit').onclick=()=>drawMap(true);
+let me=null;
+$('#bMe').onclick=()=>{
+ if(!navigator.geolocation)return toast('Este navegador no tiene geolocalización.');
+ navigator.geolocation.getCurrentPosition(p=>{const ll=[p.coords.latitude,p.coords.longitude];if(me)map.removeLayer(me);me=L.circleMarker(ll,{radius:9,color:'#fff',weight:3,fillColor:'#06a2e0',fillOpacity:1}).addTo(map).bindTooltip('Tú estás aquí');map.flyTo(ll,15)},()=>toast('No pude obtener tu ubicación. Revisa el permiso del navegador.'),{enableHighAccuracy:true,timeout:10000});
+};
+async function addMachines(list,info={}){
+ if(S.machines.length&&confirm('¿Reemplazar la lista actual? (Cancelar = agregar al final)'))S.machines=[];
+ const have=new Set(S.machines.map(m=>norm(m.num)));let dup=0;
+ list=list.filter(o=>{const k=norm(o.num);if(k&&have.has(k)){dup++;return false}have.add(k);return true});
+ list.forEach(o=>S.machines.push({id:uid(),num:String(o.num||'S/N'),addr:String(o.addr),cause:String(o.cause||''),prio:/alt/.test(norm(o.prio))?'Alta':'Normal',lat:null,lng:null,status:'Pendiente',obs:'',urgent:false}));
+ S.route=[];S.legs={};S.metrics=null;S.geo=null;save();render();
+ toast(list.length+' importadas'+(info.noAddr?` · ${info.noAddr} sin dirección omitidas`:'')+(dup?` · ${dup} repetidas omitidas`:'')+(info.missing&&info.missing.length?` · faltan columnas: ${info.missing.join(', ')}`:''));
+ await geoFill();
+}
+
+/* ---------- Importar desde foto (OCR en el navegador, sin API) ---------- */
+function parseList(text){
+ const rows=[];
+ for(const raw of text.split(/\r?\n/)){
+  let l=raw.replace(/[|¦]/g,'  ').replace(/\t/g,'  ').trim();
+  if(l.length<4)continue;
+  if(/direcci[oó]n/i.test(l)&&/(causa|prioridad|m[aá]quina)/i.test(l))continue; // encabezado de tabla
+  let prio='Normal';
+  const pm=l.match(/(?:^|[\s(\-–—])(alta|normal|urgente)\)?\s*$/i); // prioridad al final de la fila
+  if(pm){prio=/alta|urgente/i.test(pm[1])?'Alta':'Normal';l=l.slice(0,pm.index)}
+  const mm=l.match(/^\s*([A-Za-z]{1,3}[-\s]?\d{3,}|\d{4,})\b/)||l.match(/\b[A-Za-z]{1,3}-\d{3,}\b/);
+  let num='';if(mm){num=mm[0].trim().replace(/\s+/g,'');l=l.replace(mm[0],'  ')}
+  const parts=l.split(/\s{2,}|\s[-–—]\s/).map(s=>s.replace(/^[\s\-–—:,.;]+|[\s\-–—:,.;]+$/g,'')).filter(Boolean);
+  if(!parts.length&&!num)continue;
+  rows.push({num,addr:parts[0]||'',cause:parts.slice(1).join(' · '),prio,on:true});
+ }
+ return rows;
+}
+async function prepImage(f){ // reescala, pasa a grises, estira el contraste e invierte capturas en modo oscuro
+ try{
+  const url=URL.createObjectURL(f);
+  const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('img'));i.src=url;setTimeout(()=>no(new Error('timeout')),10000)});
+  URL.revokeObjectURL(url);
+  const k=img.width<1200?Math.min(3,1600/img.width):Math.min(1,2200/Math.max(img.width,img.height));
+  const w=Math.round(img.width*k),hh=Math.round(img.height*k),c=document.createElement('canvas');c.width=w;c.height=hh;
+  const x=c.getContext('2d');x.drawImage(img,0,0,w,hh);
+  const d=x.getImageData(0,0,w,hh),p=d.data,hist=new Array(256).fill(0),tot=w*hh;let sum=0;
+  for(let i=0;i<p.length;i+=4){const g=((p[i]*299+p[i+1]*587+p[i+2]*114)/1000)|0;p[i]=g;hist[g]++;sum+=g}
+  let a=0,lo=0,hi=255;for(let v=0;v<256;v++){a+=hist[v];if(a>=tot*.02){lo=v;break}}
+  a=0;for(let v=255;v>=0;v--){a+=hist[v];if(a>=tot*.02){hi=v;break}}
+  const sc=hi>lo?255/(hi-lo):1,inv=sum/tot<110;
+  for(let i=0;i<p.length;i+=4){let g=Math.max(0,Math.min(255,(p[i]-lo)*sc));if(inv)g=255-g;p[i]=p[i+1]=p[i+2]=g}
+  x.putImageData(d,0,0);return c;
+ }catch(e){return f}
+}
+function loadTess(){return window.Tesseract?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=ok;s.onerror=()=>no(new Error('No pude cargar el lector de imágenes. Revisa tu conexión a internet.'));document.head.appendChild(s)})}
+async function ocr(src){
+ await loadTess();
+ setBusy('Preparando el lector (la primera vez descarga unos MB)…');
+ const wk=await Tesseract.createWorker('spa',1,{logger:m=>{if(m.status==='recognizing text')setBusy(`Leyendo imagen… ${Math.round(m.progress*100)}%`)}});
+ try{await wk.setParameters({tessedit_pageseg_mode:'6',preserve_interword_spaces:'1'});return (await wk.recognize(src)).data}
+ finally{await wk.terminate()}
+}
+let imgRows=[];
+function imgBtn(){const n=imgRows.filter(r=>r.on&&r.addr.trim()).length;$('#imgOk').textContent=`Agregar ${n} a la jornada`;$('#imgOk').disabled=!n}
+function drawImgRows(){
+ $('#imgRows').innerHTML=imgRows.map((r,i)=>`<div class="irow" data-i="${i}"><label><input type="checkbox" data-f="on" ${r.on?'checked':''}> Incluir esta fila</label>
+  <input data-f="num" value="${esc(r.num)}" placeholder="Número de máquina"><input data-f="addr" value="${esc(r.addr)}" placeholder="Dirección"><input data-f="cause" value="${esc(r.cause)}" placeholder="Causa">
+  <select data-f="prio"><option ${r.prio==='Normal'?'selected':''}>Normal</option><option ${r.prio==='Alta'?'selected':''}>Alta</option></select></div>`).join('');
+ imgBtn();
+}
+function openImgDlg(rows,raw,conf){
+ imgRows=rows;$('#imgRaw').textContent=raw;
+ $('#imgInfo').textContent=`Leí ${rows.length} filas (confianza ${conf}%). `+(conf<70?'La lectura es baja: revisa todo con cuidado. ':'')+'Corrige lo que haga falta antes de agregar.';
+ drawImgRows();$('#dlgImg').showModal();
+}
+['input','change'].forEach(ev=>$('#imgRows').addEventListener(ev,e=>{const t=e.target,f=t.dataset.f,row=t.closest('.irow');if(!f||!row)return;imgRows[+row.dataset.i][f]=f==='on'?t.checked:t.value;imgBtn()}));
+$('#imgNo').onclick=()=>$('#dlgImg').close();
+$('#imgOk').onclick=async()=>{const list=imgRows.filter(r=>r.on&&r.addr.trim());$('#dlgImg').close();await addMachines(list,{})};
+$('#bImg').onclick=()=>$('#img').click();
+$('#img').onchange=async e=>{
+ const f=e.target.files[0];e.target.value='';if(!f)return;
+ $('#bImg').disabled=true;
+ try{
+  setBusy('Preparando imagen…');
+  const data=await ocr(await prepImage(f)),rows=parseList(data.text||'');
+  if(!rows.length)return toast('No pude leer filas en la imagen. Prueba con una foto más recta, de cerca y con buena luz.');
+  openImgDlg(rows,data.text,Math.round(data.confidence||0));
+ }catch(err){console.error(err);toast(err.message||'No pude leer la imagen.')}
+ finally{setBusy('');$('#bImg').disabled=false}
+};
+$('#bImp').onclick=()=>$('#file').click();
+$('#file').onchange=async e=>{
+ const f=e.target.files[0];if(!f)return;
+ try{
+  const isCsv=/\.(csv|txt)$/i.test(f.name);let data=await readFile(f,isCsv);
+  if(isCsv&&data.includes('\ufffd'))data=await readFile(f,true,'windows-1252'); // CSV de Excel en español
+  const wb=XLSX.read(data,{type:isCsv?'string':'array'}),rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''});
+  const found=new Set(),all=rows.map(r=>{const o={};for(const k in r){const n=norm(k);
+   if(/maquina|terminal|numero/.test(n)){o.num=r[k];found.add('Número de Máquina')}
+   else if(/direccion|ubicacion/.test(n)){o.addr=r[k];found.add('Dirección')}
+   else if(/causa|motivo|falla/.test(n)){o.cause=r[k];found.add('Causa')}
+   else if(/prioridad/.test(n)){o.prio=r[k];found.add('Prioridad')}}return o});
+  let list=all.filter(o=>String(o.addr||'').trim());const noAddr=all.length-list.length;
+  const missing=['Número de Máquina','Dirección','Causa','Prioridad'].filter(c=>!found.has(c));
+  if(!list.length)return toast('No encontré filas con dirección. Descarga la plantilla para ver el formato.');
+  await addMachines(list,{noAddr,missing});
+ }catch(err){console.error(err);toast('No pude leer el archivo. Usa .xlsx o .csv con la plantilla.')}
+ e.target.value='';
+};
+$('#bSample').onclick=()=>{
+ const d=[['PP-1001','Albrook Mall, Ciudad de Panamá','Sin papel / impresora atascada','Normal',8.9738,-79.5547],
+ ['PP-1002','Multiplaza Pacific, Punta Pacífica','No enciende','Alta',8.9830,-79.5108],
+ ['PP-1003','Av. Balboa, Cinta Costera','Falla de comunicación','Normal',8.9715,-79.5308],
+ ['PP-1004','Vía España, El Cangrejo','Pantalla táctil sin respuesta','Normal',8.9930,-79.5252],
+ ['PP-1005','Costa del Este Business Park','Error de lector de tarjeta','Alta',9.0017,-79.4693],
+ ['PP-1006','Avenida Central, Casco Viejo','Mantenimiento preventivo','Normal',8.9526,-79.5357]];
+ if(S.machines.length&&!confirm('Esto reemplaza la lista actual. ¿Continuar?'))return;
+ S=Object.assign(fresh(),{history:S.history});
+ S.machines=d.map(([num,addr,cause,prio,lat,lng])=>({id:uid(),num,addr,cause,prio,lat,lng,status:'Pendiente',obs:'',urgent:false}));
+ save();render(true);toast('Ruta de ejemplo cargada (coordenadas aproximadas). Toca "Optimizar ruta".');
+};
+$('#bTpl').onclick=()=>{
+ const ws=XLSX.utils.aoa_to_sheet([['Número de Máquina','Dirección','Causa','Prioridad'],['PP-1001','Albrook Mall, Ciudad de Panamá','Sin papel','Normal'],['PP-1002','Multiplaza Pacific, Punta Pacífica','No enciende','Alta']]);
+ ws['!cols']=[{wch:20},{wch:40},{wch:30},{wch:12}];
+ const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Ruta');XLSX.writeFile(wb,'plantilla_ruta.xlsx');
+};
+function exportXlsx(D=S){
+ const ord=D.route.length?D.route.map(id=>D.machines.find(m=>m.id===id)).filter(Boolean):[];
+ const list=[...ord,...D.machines.filter(m=>!ord.includes(m))];
+ const rows=list.map(m=>{const i=D.route.indexOf(m.id),lg=D.legs[m.id];return{Orden:i>=0?i+1:'',Máquina:m.num,Dirección:m.addr,Causa:m.cause,Prioridad:m.prio,Estado:m.status,'Hora de atención':m.at||'',Observaciones:m.obs,'Km desde anterior':lg?+lg.km.toFixed(2):'','Min desde anterior':lg?Math.round(lg.min):'',Latitud:m.lat,Longitud:m.lng}});
+ const c=k=>D.machines.filter(m=>m.status===k).length,T=D.machines.length,M=D.metrics;
+ const sum={Fecha:D.date,'Total máquinas':T,Completadas:c('Completada'),Pendientes:c('Pendiente'),Incidencias:c('Incidencia'),'% completado':T?+(c('Completada')/T*100).toFixed(1):0};
+ if(M)Object.assign(sum,{'Km orden Excel':+M.oK.toFixed(1),'Km ruta optimizada':+M.pK.toFixed(1),'Min orden Excel':Math.round(M.oM),'Min ruta optimizada':Math.round(M.pM),'Km ahorrados':+(M.oK-M.pK).toFixed(1),'Min ahorrados':Math.round(M.oM-M.pM),'% optimización':M.oM>0?+((M.oM-M.pM)/M.oM*100).toFixed(1):0});
+ const wb=XLSX.utils.book_new(),ws=XLSX.utils.json_to_sheet(rows);
+ ws['!cols']=[6,14,38,28,10,12,10,36,10,10,10,10].map(w=>({wch:w}));
+ XLSX.utils.book_append_sheet(wb,ws,'Cierre');XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet([sum]),'Resumen');
+ XLSX.writeFile(wb,`cierre_${D.date}.xlsx`);
+}
+$('#hist').onclick=e=>{const b=e.target.closest('[data-h]');const x=b&&S.history.find(y=>y.date===b.dataset.h);if(x)exportXlsx(x)};
+$('#bClose').onclick=()=>{
+ if(!S.machines.length)return toast('No hay máquinas que cerrar.');
+ const pend=S.machines.filter(m=>m.status==='Pendiente').length;
+ if(pend&&!confirm(`Quedan ${pend} máquinas pendientes. ¿Cerrar la jornada igual?`))return;
+ const snap=JSON.parse(JSON.stringify({date:S.date,machines:S.machines,route:S.route,legs:S.legs,metrics:S.metrics}));
+ S.history=S.history.filter(x=>x.date!==S.date);S.history.push(snap);
+ save();render();exportXlsx(snap);toast('Jornada cerrada y guardada en el historial.');
+};
+$('#bNew').onclick=()=>{if(confirm('¿Iniciar una nueva jornada? Se borra la lista actual (el historial se conserva).')){S=Object.assign(fresh(),{history:S.history});save();render(true)}};
+
+render(true);
+window.addEventListener('load',()=>map.invalidateSize());
+if(S.machines.some(m=>m.lat==null))geoFill();
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
